@@ -31,9 +31,25 @@ helm install kubeseal-ui . \
   --set api.enableDecrypt=false
 ```
 
+`/readyz` stays red until `SESSION_SIGNING_KEY` is present (a pod without it mounts no `/api/v1` routes), and
+OIDC needs a client secret. Neither belongs in values; pass both through `api.extraEnv`, referencing Secrets
+you create or seal:
+
+```yaml
+api:
+  extraEnv:
+    - name: OIDC_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef: { name: kubeseal-ui-oidc, key: client-secret }
+    - name: SESSION_SIGNING_KEY
+      valueFrom:
+        secretKeyRef: { name: kubeseal-ui-oidc, key: session-signing-key }
+```
+
 The chart installs one API deployment (Go backend) and one UI deployment (nginx-served SPA) with a Service
 each. Both containers run non-root with read-only root filesystems, dropped capabilities, and RuntimeDefault
-seccomp.
+seccomp. The UI image listens on port 80, which needs nodes that allow unprivileged low ports (k3s does);
+elsewhere rebuild the frontend listener above 1024 and set `ui.service.port` to match.
 
 ## Decrypt mode
 
@@ -54,7 +70,9 @@ decrypt-enabled mode. Without decrypt, no Secret permission is rendered at all.
 
 The chart refuses to render a configuration it cannot serve:
 
+- `api.enableDecrypt` absent (it has no default)
 - `api.gitops.enabled` with no namespace mappings or no credential Secret
+- `api.gitops.worktreeDir` outside `api.worktree.mountPath`, the only writable directory
 - a namespace `authRef` with no matching credential entry
 - `https-token` credentials with no `tokenFile`
 - an unknown credential mode
@@ -133,8 +151,8 @@ the UI must be reached over HTTPS, and `CSRF_TRUSTED_ORIGINS` must contain the b
 ## Verify
 
 ```bash
-helm lint .
-helm template test-release . > /dev/null
+helm lint . --set api.enableDecrypt=false
+helm template test-release . --set api.enableDecrypt=false > /dev/null
 bash scripts/validate.sh
 
 kubectl -n kubeseal-ui get pods
