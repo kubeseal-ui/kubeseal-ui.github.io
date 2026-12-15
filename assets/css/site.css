@@ -512,6 +512,9 @@ a, button { transition: color var(--mo-quick) var(--mo-out), background-color va
     background: var(--app-surface);
     padding: 1rem 1.1rem;
   }
+  /* The repository links no longer fit beside the brand, the theme control, and GitHub; the index page
+     carries the same links. */
+  .header-link { display: none; }
   /* The app keeps its page title at 30px on a phone and lets the identifier wrap; this title is
      the same kind of name, so it does not shrink either. */
   .content pre { padding: 0.85rem 0.95rem; }
