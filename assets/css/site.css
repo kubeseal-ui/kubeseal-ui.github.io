@@ -299,12 +299,17 @@ a, button { transition: color var(--mo-quick) var(--mo-out), background-color va
 
 /* --- Sidebar ---------------------------------------------------------------- */
 
+/* A vertical scrollport clips on both axes, at its padding box: the nav link's -0.6rem margin
+   is the pill's left padding, so the sidebar carries that same bleed in its own padding or the
+   hover fill's left corners are shaved square. */
 .sidebar {
   position: sticky;
   top: 4.5rem;
   align-self: start;
   max-height: calc(100vh - 5.5rem);
   overflow-y: auto;
+  margin-left: -0.6rem;
+  padding-left: 0.6rem;
   font-size: 0.875rem;
 }
 
@@ -491,6 +496,7 @@ a, button { transition: color var(--mo-quick) var(--mo-out), background-color va
   .layout { grid-template-columns: 1fr; gap: 1.5rem; padding-top: 1.25rem; }
   .sidebar {
     position: static;
+    margin-left: 0;
     max-height: none;
     border: 1px solid var(--app-border);
     border-radius: var(--radius-card);
