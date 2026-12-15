@@ -468,6 +468,15 @@ a, button { transition: color var(--mo-quick) var(--mo-out), background-color va
 .content tbody tr:hover { background: var(--app-surface-raised); }
 .content tbody tr:last-child td { border-bottom: 0; }
 
+/* A table's min-content width can exceed the content column; the wrapper keeps that overflow inside the
+   column, and the table still fills the column when it fits. Code tokens lower their own minimum so a long
+   endpoint breaks at the slash rather than widening the table. */
+.table-scroll { overflow-x: auto; margin: 1.1rem 0 1.6rem; }
+.table-scroll > table { margin: 0; }
+/* Matrices keep enough column width to stay readable on a phone; a narrow table needs no floor. */
+.table-scroll-wide > table { min-width: 40rem; }
+.content table code { overflow-wrap: anywhere; }
+
 /* --- Page footer -------------------------------------------------------------------- */
 
 .page-footer {

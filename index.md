@@ -12,6 +12,7 @@ then update individual secret values without seeing unrelated plaintext.
 | Repository | Contents |
 |------------|----------|
 | [`kubeseal-ui/api`](https://github.com/kubeseal-ui/api) | Go backend: OIDC sessions, capability checks, sealing, Git delivery, observability |
+| [`kubeseal-ui/frontend`](https://github.com/kubeseal-ui/frontend) | Vue 3 SPA served by nginx |
 | [`kubeseal-ui/charts`](https://github.com/kubeseal-ui/charts) | Helm chart: API and UI deployments, conditional RBAC, NetworkPolicy, ServiceMonitor |
 
 ## Getting started

@@ -47,6 +47,7 @@
       </a>
       <div class="header-actions">
         <a class="header-link" href="https://github.com/kubeseal-ui/api">API</a>
+        <a class="header-link" href="https://github.com/kubeseal-ui/frontend">Frontend</a>
         <a class="header-link" href="https://github.com/kubeseal-ui/charts">Charts</a>
         <!-- Three pressed buttons, not one cycling toggle and not a radio group: each is its
              glyph alone, so aria-label is its name. System is one of the three because without
@@ -145,6 +146,40 @@
         if (current === 'light' || current === 'dark') return;
         kubesealTheme(current);
       });
+    })();
+  </script>
+
+  <script>
+    // A table wider than the content column scrolls inside that column rather than widening the page.
+    (function () {
+      var wraps = [];
+      document.querySelectorAll('.content table').forEach(function (table) {
+        var wrap = document.createElement('div');
+        var columns = table.rows.length ? table.rows[0].cells.length : 0;
+        wrap.className = columns >= 6 ? 'table-scroll table-scroll-wide' : 'table-scroll';
+        table.parentNode.insertBefore(wrap, table);
+        wrap.appendChild(table);
+        wraps.push(wrap);
+      });
+
+      // Only an actually scrolling wrapper becomes a tab stop and a labelled region; a static table is
+      // just a table.
+      function markScrollable() {
+        wraps.forEach(function (wrap) {
+          if (wrap.scrollWidth > wrap.clientWidth) {
+            wrap.setAttribute('tabindex', '0');
+            wrap.setAttribute('role', 'region');
+            wrap.setAttribute('aria-label', 'Scrollable table');
+          } else {
+            wrap.removeAttribute('tabindex');
+            wrap.removeAttribute('role');
+            wrap.removeAttribute('aria-label');
+          }
+        });
+      }
+
+      requestAnimationFrame(markScrollable);
+      window.addEventListener('resize', markScrollable);
     })();
   </script>
 </body>

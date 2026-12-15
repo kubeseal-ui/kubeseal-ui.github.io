@@ -23,20 +23,24 @@ platform-admin boundary and the editing workflow, is [Capabilities and roles](ca
 `✓` marks a capability the request is checked against, in the namespace it acts on. A dash or empty cell
 is not consulted.
 
-| Operation | Endpoint | metadata:read | secret:seal | secret:decrypt | gitops:push | gitops:propose | access:manage |
-|-----------|----------|:---:|:---:|:---:|:---:|:---:|:---:|
-| Browse namespaces | `GET /api/v1/namespaces` | ✓ | | | | | |
-| List secrets | `GET /api/v1/secrets` | ✓ | | | | | |
-| Open a sealed secret | `GET /api/v1/secrets/{namespace}/{name}` | ✓ | | | | | |
-| List Git target paths | `GET /api/v1/gitops/paths` | ✓ | | | | | |
-| Git and live status | `GET /api/v1/gitops/sync` | ✓ | | | | | |
-| Preview a staged edit | `POST /api/v1/secrets/{namespace}/{name}/diff` | | ✓ | | | | ✓ cluster-wide |
-| Apply a staged edit | `PATCH /api/v1/secrets/{namespace}/{name}/values` | | ✓ | | | | ✓ cluster-wide |
-| Reveal one value | `POST /api/v1/secrets/{namespace}/{name}/reveal` | | | ✓ | | | |
-| Create a sealed secret | `POST /api/v1/secrets/encrypt` | | ✓ | | | | ✓ cluster-wide |
-| Dry-run a delivery | `POST /api/v1/gitops/dry-run` | | | | ✓ direct | ✓ proposal | |
-| Deliver to Git | `POST /api/v1/gitops/deliver` | | | | ✓ direct | ✓ proposal | |
-| Write live state into Git | `POST /api/v1/gitops/sync` | | | | ✓ direct | ✓ proposal | |
+The columns abbreviate the capabilities above: **Read** is `metadata:read`, **Seal** is `secret:seal`,
+**Decrypt** is `secret:decrypt`, **Push** is `gitops:push`, **Propose** is `gitops:propose`, and **Manage** is
+`access:manage`. `global` means the check runs against the global grant set, not a namespace grant.
+
+| Operation and endpoint | Read | Seal | Decrypt | Push | Propose | Manage |
+|------------------------|:---:|:---:|:---:|:---:|:---:|:---:|
+| Browse namespaces<br>`GET /api/v1/namespaces` | ✓ | | | | | |
+| List secrets<br>`GET /api/v1/secrets` | ✓ | | | | | |
+| Open a sealed secret<br>`GET /api/v1/secrets/{namespace}/{name}` | ✓ | | | | | |
+| List Git target paths<br>`GET /api/v1/gitops/paths` | ✓ | | | | | |
+| Git and live status<br>`GET /api/v1/gitops/sync` | ✓ | | | | | |
+| Preview a staged edit<br>`POST /api/v1/secrets/{namespace}/{name}/diff` | | ✓ | | | | ✓ global |
+| Apply a staged edit<br>`PATCH /api/v1/secrets/{namespace}/{name}/values` | | ✓ | | | | ✓ global |
+| Reveal one value<br>`POST /api/v1/secrets/{namespace}/{name}/reveal` | | | ✓ | | | |
+| Create a sealed secret<br>`POST /api/v1/secrets/encrypt` | | ✓ | | | | ✓ global |
+| Dry-run a delivery<br>`POST /api/v1/gitops/dry-run` | | | | ✓ direct | ✓ proposal | |
+| Deliver to Git<br>`POST /api/v1/gitops/deliver` | | | | ✓ direct | ✓ proposal | |
+| Write live state into Git<br>`POST /api/v1/gitops/sync` | | | | ✓ direct | ✓ proposal | |
 
 Notes on the matrix:
 
@@ -59,7 +63,7 @@ Notes on the matrix:
 
 ## Role matrix
 
-| Role | metadata:read | secret:seal | secret:decrypt | gitops:push | gitops:propose | access:manage |
+| Role | Read | Seal | Decrypt | Push | Propose | Manage |
 |------|:---:|:---:|:---:|:---:|:---:|:---:|
 | `viewer` | ✓ | | | | | |
 | `editor` | ✓ | ✓ | | | | |
