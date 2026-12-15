@@ -17,54 +17,62 @@
  *      A hovered row or link changes colour and background, never position or elevation.
  *   2. --app-faint is DECORATIVE ONLY. It is held below WCAG AA on purpose so it recedes,
  *      which means nothing carrying information may use it — that is why text tokens gate
- *      at 4.5:1 and borders and the focus ring at 3:1 (WCAG 1.4.11 / 2.4.7), and why faint
- *      appears here exactly once, on the unselected glyph of the theme control.
+ *      at 4.5:1 and the focus ring at 3:1 (WCAG 1.4.11 / 2.4.7). Nothing on this site uses it.
  *
- * Text tokens gate at 4.5:1, borders and focus at 3:1. The focus ring is the accent itself:
- * the app carries a --app-focus token whose value is the accent in both palettes, so there is
- * nothing here for a second name to say.
+ * Text tokens gate at 4.5:1 and the focus ring at 3:1, the same pairs the app's
+ * theme-contrast.spec.ts holds its own stylesheet to. The focus ring is --app-focus, copied
+ * from the app: the accent in dark, one step darker in light.
  */
 
 :root {
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, "Cascadia Code", monospace;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
   /* Geometry: the app's radius scale, copied whole. Each step is used here at the same level it
      is used there — card to a code block, control to a button or a nav link, chip to an inline
-     well — and the two that no rule on this site reads yet (screen, mini) are kept so the scale
-     stays a scale: the value a future panel or a future tab strip needs is the one already
+     well — and the ones no rule on this site reads yet (screen, inset, mini) are kept so the
+     scale stays a scale: the value a future panel or a future tab strip needs is the one already
      written down, not a new number chosen here. */
   --radius-screen: 14px;
   --radius-card: 12px;
+  --radius-inset: 2px;
+  --radius-card-inner: calc(var(--radius-card) - var(--radius-inset));
   --radius-control: 9px;
   --radius-mini: 7px;
   --radius-chip: 6px;
 
-  /* Motion, copied from the app. Only five things there use the long steps and none of them
-     is a link, so this site needs the pointer step alone: colours and opacity, nothing that
-     moves. */
+  /* Motion, copied from the app. Its five long-step moves all answer a press or a load and
+     none of them is a link, so this site reads the pointer step alone: colours and opacity,
+     nothing that moves. The rest stay so no value is re-chosen here. */
+  --mo-flip: 90ms;
   --mo-quick: 150ms;
+  --mo-base: 240ms;
+  --mo-reveal: 380ms;
+  --mo-load: 320ms;
   --mo-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --mo-inout: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 /* Light palette. Must stay the first palette block: it is the fallback when the theme script
    does not run, so a reader with JavaScript off still gets a complete theme. */
 :root, :root[data-theme="light"] {
   color-scheme: light;
-  --app-bg: #f4f6fb;
+  --app-bg: #f4f4f3;
   --app-surface: #ffffff;
-  --app-surface-raised: #eef1f8;
-  --app-ink: #12151c;
-  --app-muted: #5a6478;
-  --app-faint: #6a7488;
-  --app-border: #dde3ee;
-  --app-border-strong: #c3ccdd;
-  --app-accent: #3b4fd8;
+  --app-surface-raised: #ededeb;
+  --app-ink: #171717;
+  --app-muted: #525252;
+  --app-faint: #737373;
+  --app-border: #dedede;
+  --app-border-strong: #a8a8a8;
+  --app-accent: #262626;
   --app-accent-ink: #ffffff;
-  --app-danger: #c62f26;
-  --app-success: #0d7a48;
-  --app-warning: #8a5300;
-  --app-info: #1c5fc4;
+  --app-danger: #c00016;
+  --app-danger-ink: #ffffff;
+  --app-success: #007a3d;
+  --app-warning: #5a5a5a;
+  --app-info: #0057e7;
+  --app-focus: #171717;
 }
 
 /* Dark palette, media form: the reader whose OS prefers dark gets dark before the script
@@ -74,20 +82,22 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --app-bg: #0b0e15;
-    --app-surface: #141922;
-    --app-surface-raised: #1b2130;
-    --app-ink: #e9eef7;
-    --app-muted: #96a3b8;
-    --app-faint: #78849a;
-    --app-border: #242c3b;
-    --app-border-strong: #333d51;
-    --app-accent: #7f95ff;
-    --app-accent-ink: #0b0e15;
-    --app-danger: #ff7a70;
-    --app-success: #5fd8a0;
-    --app-warning: #f3b95f;
-    --app-info: #6fb6ff;
+    --app-bg: #141414;
+    --app-surface: #1e1e1e;
+    --app-surface-raised: #292929;
+    --app-ink: #f5f5f5;
+    --app-muted: #c2c2c2;
+    --app-faint: #a3a3a3;
+    --app-border: #3b3b3b;
+    --app-border-strong: #5f5f5f;
+    --app-accent: #e5e5e5;
+    --app-accent-ink: #171717;
+    --app-danger: #ff5733;
+    --app-danger-ink: #1e1e1e;
+    --app-success: #21d07a;
+    --app-warning: #d1d1d1;
+    --app-info: #4d9dff;
+    --app-focus: #e5e5e5;
   }
 }
 
@@ -95,20 +105,22 @@
    media rule, so the same values are declared a second time. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --app-bg: #0b0e15;
-  --app-surface: #141922;
-  --app-surface-raised: #1b2130;
-  --app-ink: #e9eef7;
-  --app-muted: #96a3b8;
-  --app-faint: #78849a;
-  --app-border: #242c3b;
-  --app-border-strong: #333d51;
-  --app-accent: #7f95ff;
-  --app-accent-ink: #0b0e15;
-  --app-danger: #ff7a70;
-  --app-success: #5fd8a0;
-  --app-warning: #f3b95f;
-  --app-info: #6fb6ff;
+  --app-bg: #141414;
+  --app-surface: #1e1e1e;
+  --app-surface-raised: #292929;
+  --app-ink: #f5f5f5;
+  --app-muted: #c2c2c2;
+  --app-faint: #a3a3a3;
+  --app-border: #3b3b3b;
+  --app-border-strong: #5f5f5f;
+  --app-accent: #e5e5e5;
+  --app-accent-ink: #171717;
+  --app-danger: #ff5733;
+  --app-danger-ink: #1e1e1e;
+  --app-success: #21d07a;
+  --app-warning: #d1d1d1;
+  --app-info: #4d9dff;
+  --app-focus: #e5e5e5;
 }
 
 * { box-sizing: border-box; }
@@ -231,9 +243,8 @@ a, button { transition: color var(--mo-quick) var(--mo-out), background-color va
 
 /* The theme control is the app's: a row of pressed buttons rather than one cycling toggle,
    because a cycle button cannot show which of the three you are in — and with two it cannot
-   offer a way back to following the OS. The unselected glyph is the one use of --app-faint
-   here, and it is decoration: the button's name is its aria-label, so nothing informational
-   rests on that colour. */
+   offer a way back to following the OS. The pressed button is inverted to ink-on-page, exactly
+   as in the app, so the control reads as state rather than as an accent. */
 .theme-toggle {
   display: flex;
   align-items: center;
@@ -253,11 +264,11 @@ a, button { transition: color var(--mo-quick) var(--mo-out), background-color va
   border: 0;
   border-radius: var(--radius-chip);
   background: transparent;
-  color: var(--app-faint);
+  color: var(--app-ink);
   cursor: pointer;
 }
-.theme-toggle button:hover { color: var(--app-ink); }
-.theme-toggle button[aria-pressed="true"] { background: var(--app-surface-raised); color: var(--app-accent); }
+.theme-toggle button:hover { background: var(--app-surface-raised); }
+.theme-toggle button[aria-pressed="true"] { background: var(--app-ink); color: var(--app-bg); }
 .theme-toggle svg { width: 14px; height: 14px; }
 /* The ring sits inside the button rather than outside it, because outside it would land on the
    group's own 3px padding and read as a border around the whole control rather than as the
@@ -340,7 +351,7 @@ a, button { transition: color var(--mo-quick) var(--mo-out), background-color va
    documentation page title is the same kind of thing, so it is set the same way. */
 .page-header h1 {
   font-family: var(--font-mono);
-  font-size: 1.75rem;
+  font-size: 1.875rem;
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.025em;
@@ -467,7 +478,7 @@ a, button { transition: color var(--mo-quick) var(--mo-out), background-color va
 
 /* The one shadow in this design, and the one thing that must never animate: a keyboard user
    may not wait for their position to settle. */
-:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--app-focus); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -486,6 +497,7 @@ a, button { transition: color var(--mo-quick) var(--mo-out), background-color va
     background: var(--app-surface);
     padding: 1rem 1.1rem;
   }
-  .page-header h1 { font-size: 1.4rem; }
+  /* The app keeps its page title at 30px on a phone and lets the identifier wrap; this title is
+     the same kind of name, so it does not shrink either. */
   .content pre { padding: 0.85rem 0.95rem; }
 }
