@@ -20,16 +20,19 @@ then update individual secret values without seeing unrelated plaintext.
 1. **Install the chart**: [install.md](install.md) covers the minimal install, the values that fail the
    render, decrypt mode, and image pinning.
 2. **Wire OIDC**: [oidc.md](oidc.md) covers issuer registration, the callback URI, sessions, and CSRF.
-3. **Map namespaces to Git**: [gitops.md](gitops.md) covers the namespace mapping, typed credentials, direct
+3. **Use the interface**: [using-the-ui.md](using-the-ui.md) covers reveal, staging, review, check, delivery,
+   and creating a Secret.
+4. **Map namespaces to Git**: [gitops.md](gitops.md) covers the namespace mapping, typed credentials, direct
    and proposal delivery.
-4. **Add a proposal adapter**: [proposal-adapters.md](proposal-adapters.md) covers the GitHub adapter, PAT
+5. **Add a proposal adapter**: [proposal-adapters.md](proposal-adapters.md) covers the GitHub adapter, PAT
    scopes, and fail-closed rules.
-5. **Operate**: [runbook.md](runbook.md) covers health, drift, reveal and delivery failures, ArgoCD
+6. **Operate**: [runbook.md](runbook.md) covers health, drift, reveal and delivery failures, ArgoCD
    reconciliation, and the private-key-compromise response.
-6. **Monitor**: [observability.md](observability.md) covers the metrics, traces, logs, ServiceMonitor, and
+7. **Monitor**: [observability.md](observability.md) covers the metrics, traces, logs, ServiceMonitor, and
    alerts.
 
 The sidebar carries the full page list. Community support runs through GitHub issues on the affected
 repository: no hosted service, no availability SLO. Report vulnerabilities privately through the repository's
-Security tab. The issue templates demand version information, sanitized mappings, request IDs, and redacted
-logs. Never attach plaintext, ciphertext, tokens, cookies, or credential-bearing URLs.
+Security tab, not a public issue. When you file an issue, include version information, sanitized mappings,
+request IDs, and redacted logs. Never attach plaintext, ciphertext, tokens, cookies, or credential-bearing
+URLs.

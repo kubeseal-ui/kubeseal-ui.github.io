@@ -77,8 +77,8 @@ The file name must match the last path component of `tokenFile`. The chart mount
 - Base URL: empty means `https://api.github.com`; set `baseUrl` for GitHub Enterprise Server
   (`https://<host>/api/v3`).
 - The repository identifier must be exactly `owner/repo`. Anything else fails before the host is called.
-- Non-2xx responses fail the delivery. The error carries the status and a truncated host response; the token
-  never does.
+- Non-2xx responses fail the delivery. The delivery log records the status and a truncated host response; the
+  token never appears in it.
 
 ## Adding a host adapter
 
@@ -88,8 +88,8 @@ The file name must match the last path component of `tokenFile`. The chart mount
 4. Add contract tests for request shape, success, host error, transport error, missing credential, and bad
    repository shape. The GitHub adapter tests in `internal/gitops/github_test.go` are the reference.
 
-GitLab merge requests, Gitea/Forgejo, and Bitbucket adapters are follow-on work; generic direct delivery does
-not depend on any of them.
+GitLab merge requests, Gitea/Forgejo, and Bitbucket adapters are not implemented yet. Generic direct delivery
+does not depend on any of them.
 
 ## Troubleshooting
 

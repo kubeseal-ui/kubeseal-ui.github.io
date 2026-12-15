@@ -101,8 +101,8 @@ A direct namespace requires `gitops:push`.
 2. The client submits the change with the base commit it edited against.
 3. A stale base returns `409 GIT_CONFLICT` immediately. There is no force, reset, rebase, or automatic retry.
 4. The change is committed with the configured author identity and pushed without force.
-5. The remote branch is read back and the commit verified.
-6. The response carries `mode`, `commit_sha`, `branch`, `file_path`, and `argocd_sync_verified: false`.
+5. The response carries `mode`, `commit_sha` (the commit the push produced), `branch`, `file_path`, and
+   `argocd_sync_verified: false`.
 
 ## Proposal delivery
 
@@ -142,7 +142,7 @@ genuinely new attempt.
 
 ## ArgoCD
 
-A verified commit or a merged proposal does not mean ArgoCD synchronized. The delivery response always carries
+A pushed commit or a merged proposal does not mean ArgoCD synchronized. The delivery response always carries
 `argocd_sync_verified: false` because the API never talks to ArgoCD. Check repository refresh, Application
 health, SealedSecret events, and controller logs separately. ArgoCD and SealedSecret health are two
 independent checks. For proposals, merge first.
@@ -150,5 +150,6 @@ independent checks. For proposals, merge first.
 ## Security events
 
 Every direct delivery and proposal attempt emits a structured stdout security event with operation, user,
-namespace, secret, repository identifier, delivery mode, result, request ID, and commit or proposal identifier
-when available. Tokens, plaintext, ciphertext, and diff contents are excluded.
+namespace, secret, delivery mode, result, and request ID. Git-side detail such as the repository, branch, and
+path goes to the separate delivery log. Tokens, plaintext, ciphertext, and diff contents are excluded from
+both.

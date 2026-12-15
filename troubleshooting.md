@@ -20,6 +20,13 @@ The API and the identity provider disagree about the session. Check, in order:
 5. Cookie flags: `COOKIE_DOMAIN` must cover the host serving the UI, and the UI must be reached over HTTPS
    because cookies are `Secure` and `HttpOnly`.
 
+## Ready but no API routes
+
+`/readyz` checks the OIDC issuer, client id, and `SESSION_SIGNING_KEY`. The `/api/v1` tree needs two more
+values: `OIDC_CLIENT_SECRET` and `OIDC_REDIRECT_URL`. When either is missing, the API logs `OIDC configuration
+incomplete` and mounts no `/api/v1` routes, while `/readyz` can still answer 200 if the three readiness values
+are set. Check the startup log and the deployment's `api.extraEnv`.
+
 ## Namespace or action missing
 
 The API filters namespace and secret lists by capability, so an empty list is usually authorization, not an
@@ -140,7 +147,7 @@ open the review object. If the host call fails you get `502 PROPOSAL_FAILED` and
 
 ## ArgoCD has not applied delivery
 
-A verified commit or a merged proposal does not mean ArgoCD synchronized. The delivery response always carries
+A pushed commit or a merged proposal does not mean ArgoCD synchronized. The delivery response always carries
 `argocd_sync_verified: false` because the API never talks to ArgoCD. Check repository refresh, Application
 health, SealedSecret events, and controller logs separately, and keep ArgoCD and SealedSecret health as two
 independent checks.

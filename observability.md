@@ -25,6 +25,9 @@ no separate metrics port or admin route.
 | `kubeseal_ui_secret_listing_duration_seconds` | `result` (buckets 10ms to 30s) |
 | `kubeseal_ui_secret_listing_items` | `result` (buckets 1 to 1000) |
 
+The `openfga` name is historical. The counter records capability resolution at session read: `allow` when the
+OIDC groups yield at least one grant, `deny` when they yield none.
+
 The two listing instruments explain a slow home page. `result` is `success`, or `degraded` when at least one
 Secret's drift could not be resolved and was reported as unknown. `items` is the count the listing returned,
 because its cost is per Secret.

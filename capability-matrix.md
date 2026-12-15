@@ -16,7 +16,7 @@ platform-admin boundary and the editing workflow, is [Capabilities and roles](ca
 | `secret:decrypt` | reveal exactly one existing value | `ENABLE_DECRYPT=true` |
 | `gitops:push` | dry-run, deliver, and write live state into Git for a **direct** namespace | namespace mode is `direct` |
 | `gitops:propose` | the same for a **proposal** namespace | namespace mode is `proposal` |
-| `access:manage` | platform-sensitive actions; in this release, the cluster-wide creation and editing check | must be a global grant (see [Scopes](#scopes-where-a-grant-applies)) |
+| `access:manage` | platform-sensitive actions; today, the cluster-wide creation and editing check | must be a global grant (see [Scopes](#scopes-where-a-grant-applies)) |
 
 ## Operation matrix
 

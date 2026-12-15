@@ -15,7 +15,7 @@ only, never values.
 - `/metrics`: Prometheus exposition on the main port; 503 when observability is not configured. See
   [observability.md](observability.md).
 
-Check ArgoCD and SealedSecret health as two independent checks, separate from API health. A verified commit or
+Check ArgoCD and SealedSecret health as two independent checks, separate from API health. A pushed commit or
 merged proposal does not mean ArgoCD synchronized.
 
 ## Access failure

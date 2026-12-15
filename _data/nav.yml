@@ -4,6 +4,8 @@
       url: install
     - title: OIDC setup
       url: oidc
+    - title: Using the UI
+      url: using-the-ui
 - group: Delivery
   pages:
     - title: GitOps

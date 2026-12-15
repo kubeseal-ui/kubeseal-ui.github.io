@@ -6,7 +6,9 @@ description: "Install the chart: minimal install, decrypt mode, values that fail
 ## Prerequisites
 
 - Kubernetes 1.27+ (chart `kubeVersion: >=1.27.0-0`)
-- A Sealed Secrets controller (0.39+ recommended; kubeseal-ui reads its active key when decrypt is enabled)
+- A Sealed Secrets controller that serves `bitnami.com/v1alpha1` SealedSecrets. With decrypt enabled, its
+  active key Secret must carry the label set in `api.controllerKeyLabel` (default
+  `sealedsecrets.bitnami.com/sealed-secrets-key`).
 - An OIDC provider (Authentik, Keycloak, Okta, Auth0, Google, Azure; any OpenID Connect provider)
 - A Git repository the API can push to (any remote supported by go-git)
 - cert-manager or another TLS source for the ingress (optional)
@@ -14,7 +16,9 @@ description: "Install the chart: minimal install, decrypt mode, values that fail
 ## Minimal install
 
 ```bash
-helm install kubeseal-ui oci://ghcr.io/kubeseal-ui/charts/kubeseal-ui \
+helm repo add kubeseal-ui https://kubeseal-ui.github.io/charts
+helm repo update
+helm install kubeseal-ui kubeseal-ui/kubeseal-ui \
   --namespace kubeseal-ui --create-namespace \
   --set api.env.OIDC_ISSUER=https://auth.example.com \
   --set api.env.OIDC_CLIENT_ID=kubeseal-ui \

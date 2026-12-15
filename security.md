@@ -52,7 +52,8 @@ that hold.
 ## Plaintext boundary
 
 - A revealed value reaches the browser only for the requested key, is non-cacheable
-  (`Cache-Control: no-store`), and is cleared on patch, cancellation, timeout, logout, or navigation.
+  (`Cache-Control: no-store`), and is cleared when the key is edited, when a delivery lands, after 30 seconds,
+  on logout, or on navigation.
 - Unrequested values never enter the browser.
 - A patch never decrypts. The server seals only the values being added or replaced and carries every
   untouched entry through byte for byte, so the private key is loaded by reveal alone.
@@ -81,8 +82,8 @@ operator because it is cluster-specific.
 ## Disclosure
 
 Report vulnerabilities **privately** through the affected repository's Security tab (Report a vulnerability).
-Do not describe an exploitable issue in a public issue. The issue templates redirect security-sensitive
-behavior to the private disclosure process and demand a redaction confirmation.
+Do not describe an exploitable issue in a public issue. Use the Security tab for anything security-sensitive,
+and redact values from any logs or manifests you attach.
 
 ## Compromised API pod response
 
