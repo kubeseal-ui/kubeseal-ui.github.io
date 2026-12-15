@@ -33,21 +33,33 @@ outage.
 
 ## Existing secret cannot be edited
 
-Editing an existing secret requires exactly one mapped Git file whose canonical SealedSecret content equals
-the live resource. Every state but `in-sync` is refused with the one code `409 GIT_DRIFT`, so the `drift` value
-in the Secret's status is what tells the causes apart:
+Editing an existing secret requires the mapped Git file to hold this Secret's document, and that document to
+match the live resource. Every state but `in-sync` is refused with the one code `409 GIT_DRIFT`, so the `drift`
+value in the Secret's status is what tells the causes apart:
 
 - `live_only`: no file at the derived path on the mapped branch.
 - `git_only`: a mapped file with no live Secret at the route.
-- `diverged`: both exist and differ. `drift_reason` names which part and `drift_fields` lists the paths —
-  `identity` (`namespace`/`name` inside the manifest does not match the route; fix the manifest), `keys` or
-  `ciphertext` (the two copies hold different values), or `template`/`metadata` (a non-payload field differs).
+- `diverged`: both exist and differ. `drift_reason` names which part and `drift_fields` lists the paths:
+  `identity` (the `namespace` or `name` inside the manifest does not match the route; fix the manifest), `keys`
+  or `ciphertext` (the two copies hold different values), or `template` or `metadata` (a non-payload field
+  differs).
 - `unknown`: the status could not be resolved at all.
 
-A read that never reached Git is not drift: it returns `409 GIT_STATE_UNAVAILABLE`, or `409
-BASE_COMMIT_CONFLICT` when the base commit is no longer the branch head. Two further causes carry no code —
+A read that never reached Git is not drift: it returns `409 GIT_STATE_UNAVAILABLE`, or
+`409 BASE_COMMIT_CONFLICT` when the base commit is no longer the branch head. Two further causes carry no code:
 pending ArgoCD reconciliation, where the commit landed but the controller has not applied it yet, and an
 out-of-band cluster mutation, where someone edited the live SealedSecret and one side must be restored first.
+
+The `409 GIT_DRIFT` body carries only a code, a message, and the request ID. Read `drift_reason` and
+`drift_fields` from the Secret's `git` status.
+
+## Create is refused
+
+- `400 INVALID_TARGET_PATH`: the named path is not the mapping's rendered template and is not under an
+  `allowedPaths` prefix. Pick a listed target directory, or clear the target and let the template render.
+- `409 PATH_OCCUPIED`: a manifest is already at that path. For a create, it is this Secret's manifest; for a
+  delivery, it is another manifest the API will not replace. Pick another allowed directory, or reconcile the
+  existing file.
 
 ## Reveal unavailable
 
@@ -58,18 +70,27 @@ controller's active key.
 2. The controller key RBAC must be rendered (`api.enableDecrypt=true` in the chart) and the active key label
    (`KUBESEAL_ACTIVE_KEY_LABEL`) must match a key Secret in `KUBESEAL_CONTROLLER_NAMESPACE`.
 3. Every attempt emits a security event with operation, actor, scope, result, and request ID. A missing event
-   means the request never reached the handler (check auth and CSRF middleware first).
+   means the request never reached the handler; check auth and CSRF middleware first.
 
 Reveal returns exactly one requested value. It never serializes the whole decrypted object.
 
 ## Patch unavailable
 
 Patching requires `secret:seal` only. The server never decrypts: it seals the values being added or
-replaced, deletes the entries being removed, and carries every untouched entry through byte-for-byte. A
-`403 CAPABILITY_DENIED` means the caller lacks `secret:seal` in the namespace — plus `access:manage` when
-the SealedSecret is cluster-wide. A `400 INVALID_MUTATION` naming `spec.data` or `spec.template.data`
-means the manifest must be recreated through the create path before it can be edited. `ENABLE_DECRYPT`
-does not gate patching.
+replaced, deletes the entries being removed, and carries every untouched entry through byte for byte. A
+`403 CAPABILITY_DENIED` means the caller lacks `secret:seal` in the namespace, plus `access:manage` when
+the SealedSecret is cluster-wide. A `400 INVALID_MUTATION` means the document carries a legacy `spec.data`
+blob or a `spec.template.data` block, which cannot be edited key by key; recreate the manifest through the
+create path. `ENABLE_DECRYPT` does not gate patching.
+
+## Request refused before it runs
+
+- `400 MISSING_IDEMPOTENCY_KEY`: preview, apply, delivery, and sync requests must carry an `Idempotency-Key`
+  header. The UI generates one per press.
+- `409 DUPLICATE_REQUEST`: another request with the same key is still running. Wait for it, or use a fresh key
+  for a genuinely new attempt.
+- `403` from a state-changing request with a valid session: check `CSRF_TRUSTED_ORIGINS` and the
+  `X-CSRF-Token` header. An empty trusted-origin list rejects every origin.
 
 ## Wrong delivery action
 
@@ -93,6 +114,14 @@ Check the mapping's `authRef` against the typed credential list (`GITOPS_CREDENT
 
 An unknown `authRef` is an error, never an implicit anonymous push.
 
+## Delivery conflict
+
+- `409 GIT_CONFLICT`: the base moved before the push. Read the remote branch and retry from the new head. The
+  API never force-pushes, resets, or rebases.
+- `409 BASE_COMMIT_CONFLICT`: a dry run was given a base commit that is no longer the branch head. Re-run the
+  check against the current head.
+- `502 GIT_UNAVAILABLE`: the remote could not be read or written. Check credentials, egress, and the Git host.
+
 ## Proposal adapter failure
 
 A proposal delivery pushes a server-derived branch (`kubeseal-ui/<namespace>-<name>`) and then asks the host to
@@ -102,8 +131,8 @@ open the review object. If the host call fails you get `502 PROPOSAL_FAILED` and
    same branch instead of creating duplicates.
 2. Verify the token file: a missing file fails with `read github token`, an empty file with
    `github token file is empty`.
-3. Verify scopes. A GitHub fine-grained PAT needs Pull requests read/write, Contents read, and Metadata read
-   (the branch push uses the `authRef` credential, so Contents write is not required).
+3. Verify scopes. A GitHub fine-grained PAT needs Pull requests read/write, Contents read, and Metadata read.
+   The branch push uses the `authRef` credential, so Contents write is not required.
 4. Verify the API root. For GitHub Enterprise Server set the adapter `baseUrl` (`https://<host>/api/v3`);
    otherwise calls go to `api.github.com`.
 5. Confirm the repository identifier is exactly `owner/repo`. The adapter rejects anything else before

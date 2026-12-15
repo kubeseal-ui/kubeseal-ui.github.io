@@ -11,7 +11,7 @@ platform-admin boundary and the editing workflow, is [Capabilities and roles](ca
 
 | Capability | Allows | Gate |
 |------------|--------|------|
-| `metadata:read` | list namespaces and SealedSecrets, open one, read Git/live status | — |
+| `metadata:read` | list namespaces and SealedSecrets, open one, read Git and live status | none |
 | `secret:seal` | create a SealedSecret; add, replace, or delete keys in an existing one | public certificate only; the private key is never loaded |
 | `secret:decrypt` | reveal exactly one existing value | `ENABLE_DECRYPT=true` |
 | `gitops:push` | dry-run, deliver, and write live state into Git for a **direct** namespace | namespace mode is `direct` |
@@ -29,7 +29,7 @@ is not consulted.
 | List secrets | `GET /api/v1/secrets` | ✓ | | | | | |
 | Open a sealed secret | `GET /api/v1/secrets/{namespace}/{name}` | ✓ | | | | | |
 | List Git target paths | `GET /api/v1/gitops/paths` | ✓ | | | | | |
-| Git/live status | `GET /api/v1/gitops/sync` | ✓ | | | | | |
+| Git and live status | `GET /api/v1/gitops/sync` | ✓ | | | | | |
 | Preview a staged edit | `POST /api/v1/secrets/{namespace}/{name}/diff` | | ✓ | | | | ✓ cluster-wide |
 | Apply a staged edit | `PATCH /api/v1/secrets/{namespace}/{name}/values` | | ✓ | | | | ✓ cluster-wide |
 | Reveal one value | `POST /api/v1/secrets/{namespace}/{name}/reveal` | | | ✓ | | | |
@@ -44,15 +44,18 @@ Notes on the matrix:
   `gitops:push`; a `proposal` mapping checks `gitops:propose`. The other is never consulted, and the caller
   cannot choose the mode.
 - **`access:manage` is consulted only for a cluster-wide SealedSecret**, alongside `secret:seal`. It is
-  checked against the global grant set, not the namespace's — cluster-wide values belong to no namespace.
+  checked against the global grant set, not the namespace's; cluster-wide values belong to no namespace.
 - **Reveal also needs the deployment flag.** `ENABLE_DECRYPT=false` refuses a permitted reveal with
   `403 DECRYPT_DISABLED` even when the capability is held.
 - **The browse and list rows are pre-filters.** Holding `metadata:read` somewhere admits the request; each
   returned namespace or secret is then filtered to the ones you hold it in, so the endpoint never returns
   more than you can read.
-- **A capability is necessary, not sufficient.** Editing additionally requires Git and live state to match;
-  creating requires the derived Git path to be vacant. Those are resource preconditions, not capabilities,
-  and no grant removes them.
+- **A capability is necessary, not sufficient.** Editing additionally requires Git and live state to match.
+  Creating requires the target path to be allowed by the mapping and vacant. Those are resource
+  preconditions, not capabilities, and no grant removes them.
+- **Preview, apply, delivery, and sync requests carry an `Idempotency-Key`.** A missing key returns `400
+  MISSING_IDEMPOTENCY_KEY`; a repeated key while the first request is running returns `409 DUPLICATE_REQUEST`.
+  A delivery retried with the same key replays its original response.
 
 ## Role matrix
 
@@ -73,7 +76,7 @@ What separates them:
   alone is enough for any edit.
 - **secret-manager** adds reveal to that. Reveal is a look, not a change.
 - **release-proposer** and **release-pusher** deliver sealed manifests and stage nothing, so they hold
-  neither seal nor decrypt — pushing ciphertext is not reading plaintext.
+  neither seal nor decrypt. Pushing ciphertext is not reading plaintext.
 - **platform-admin** carries sealing and platform-sensitive actions. Decrypt and delivery stay separate
   capabilities it does not imply.
 
@@ -82,8 +85,8 @@ What separates them:
 Every grant is namespace-scoped. The effective set in namespace `N` is the **global** set unioned with the
 grants **scoped** to `N`:
 
-- **Global** grants apply everywhere. They come from a rule with `namespaces: ['*']`, or — when no policy
-  document is loaded — from an OIDC group named exactly after a built-in role.
+- **Global** grants apply everywhere. They come from a rule with `namespaces: ['*']`, or, when no policy
+  document is loaded, from an OIDC group named exactly after a built-in role.
 - **Scoped** grants apply only in the namespaces their rule names, as exact strings. Prefix globs and group
   hierarchies are not matched.
 - A namespace absent from the scoped set is not denied: the global set still applies there.
@@ -91,7 +94,7 @@ grants **scoped** to `N`:
   the global set alone.
 
 That last point is what the cluster-wide rule uses. A cluster-wide SealedSecret is readable in every
-namespace, so editing one requires `access:manage` in the **global** set — a rule scoped to `immich` does not
+namespace, so editing one requires `access:manage` in the **global** set. A rule scoped to `immich` does not
 supply it, even though it grants `secret:seal` there.
 
 Delivery is checked in the mapped namespace, not globally: a `gitops:push` grant in `development` does not
@@ -103,6 +106,7 @@ Custom roles are complete capability lists with no inheritance, and a built-in r
 with its canonical bundle. A team that needs editing plus proposal delivery, scoped to two namespaces:
 
 ```yaml
+version: 1
 authz:
   roles:
     immich-developer:
@@ -115,12 +119,13 @@ authz:
 ```
 
 That group can add, replace, and delete keys in `immich` and `tools`, propose delivery where those namespaces
-are mapped for proposal, and do nothing else — no reveal, no direct push.
+are mapped for proposal, and do nothing else: no reveal, no direct push.
 
 To let it also edit a cluster-wide SealedSecret, grant `access:manage` globally through a **separate** role.
 Reusing the team role in a `['*']` rule would grant its seal and propose capabilities everywhere as well:
 
 ```yaml
+version: 1
 authz:
   roles:
     platform-access:
@@ -132,13 +137,16 @@ authz:
       role: platform-access
 ```
 
+The `git` section of the same document is accepted and ignored; namespace mappings come from
+`api.gitops.namespaces`. The API refuses a document with an unknown field, capability, role, or version.
+
 ## Checking what you hold
 
 `GET /api/v1/auth/me` returns both halves of the grant:
 
-- `capabilities` — the global set;
-- `namespaces` — the per-namespace map, always present and empty when nothing is scoped.
+- `capabilities`: the global set.
+- `namespaces`: the per-namespace map, always present and empty when nothing is scoped.
 
 The effective grant in a namespace is the union, and the UI applies the same union before rendering an
-action. A refused action names the missing capability in its `403 CAPABILITY_DENIED` message;
+action. A refused action names the missing capability in its `403 CAPABILITY_DENIED` message.
 [Troubleshooting](troubleshooting.md) covers what each refusal means.

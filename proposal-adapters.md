@@ -25,7 +25,8 @@ Direct delivery never invokes an adapter, and a namespace cannot switch modes: p
 
 ## Configuration
 
-Adapters are declared as `name:type:token_file[:base_url]` entries in the chart:
+The chart takes adapters as a list of maps and renders each one as a `name:type:token_file[:base_url]` entry
+for `GITOPS_PROPOSAL_ADAPTERS`:
 
 ```yaml
 api:
@@ -49,9 +50,9 @@ api:
 
 Fail-closed rules:
 
-- a namespace that names an adapter which is not declared stops the API from booting
-- an unknown adapter `type` stops the API from booting
-- a malformed entry (missing name, type, or token file) or a duplicate name stops the API from booting
+- a namespace that names an adapter which is not declared fails the render, and the API refuses to boot
+- an unknown adapter `type` fails the render and the boot
+- a malformed entry (missing name, type, or token file) or a duplicate name fails closed
 - an empty adapter list is valid only while every mapped namespace is `direct`
 
 ## Create the token Secret
@@ -68,12 +69,11 @@ The file name must match the last path component of `tokenFile`. The chart mount
 - Endpoint: `POST <base>/repos/<owner>/<repo>/pulls` with `Accept: application/vnd.github+json`,
   `X-GitHub-Api-Version: 2022-11-28`, and the token as a Bearer credential.
 - Token: a fine-grained personal access token with **Pull requests read/write**, **Contents read**, and
-  **Metadata read** on the target repository, stored in a Kubernetes Secret and mounted as a file. Read/write on
-  Contents is harmless but unnecessary: the adapter only verifies that the proposal branch exists and opens the
-  pull request, while the branch push itself uses the mapping's `authRef` credential, not this token. The file is
-  read on every call, so
-  rotating the Secret takes effect without a restart. Tokens never appear in configuration, logs, or
-  responses.
+  **Metadata read** on the target repository, stored in a Kubernetes Secret and mounted as a file. Read/write
+  on Contents is harmless but unnecessary: the adapter only verifies that the proposal branch exists and opens
+  the pull request, while the branch push itself uses the mapping's `authRef` credential, not this token. The
+  file is read on every call, so rotating the Secret takes effect without a restart. Tokens never appear in
+  configuration, logs, or responses.
 - Base URL: empty means `https://api.github.com`; set `baseUrl` for GitHub Enterprise Server
   (`https://<host>/api/v3`).
 - The repository identifier must be exactly `owner/repo`. Anything else fails before the host is called.

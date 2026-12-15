@@ -3,34 +3,34 @@ title: Observability
 description: Metrics, traces, and logs over OTLP, with ServiceMonitor, alerts, and web vitals.
 ---
 
-kubeseal-ui emits three backend signals through **one SDK** (`go.opentelemetry.io/otel`) and **one protocol**
-(OTLP gRPC): metrics, traces, and logs, all exported to a collector. Prometheus, Loki, and Tempo read from it.
-The frontend reports Web Vitals separately. The wiring is optional infrastructure: with no OTLP endpoint the
-SDK stays unmounted, `/metrics` returns 503, logging falls back to plain JSON with no trace attributes, and
-local boots never make network calls.
+kubeseal-ui emits three backend signals through one SDK (`go.opentelemetry.io/otel`) and one protocol (OTLP
+gRPC): metrics, traces, and logs, all exported to a collector. Prometheus, Loki, and Tempo read from it. The
+frontend reports Web Vitals separately. The wiring is optional infrastructure. With no OTLP endpoint the SDK
+stays unmounted, `/metrics` returns 503, logging falls back to plain JSON with no trace attributes, and local
+boots never make network calls.
 
 ## Metrics
 
-The API serves Prometheus text at `/metrics` on its main port via the OTel Prometheus exporter. No separate
-metrics port or admin route exists to misconfigure.
+The API serves Prometheus text at `/metrics` on its main port through the OTel Prometheus exporter. There is
+no separate metrics port or admin route.
 
 | Metric | Labels |
 |--------|--------|
 | `kubeseal_ui_http_requests_total` | `handler`, `method`, `code` |
-| `kubeseal_ui_http_request_duration_seconds` | `handler`, `method` (buckets 5ms..10s) |
+| `kubeseal_ui_http_request_duration_seconds` | `handler`, `method` (buckets 5ms to 10s) |
 | `kubeseal_ui_sealed_secret_operations_total` | `operation`, `result` |
 | `kubeseal_ui_gitops_delivery_total` | `mode`, `result` |
 | `kubeseal_ui_openfga_check_total` | `result` |
 | `kubeseal_ui_oidc_auth_total` | `result` |
-| `kubeseal_ui_secret_listing_duration_seconds` | `result` (buckets 10ms..30s) |
-| `kubeseal_ui_secret_listing_items` | `result` (buckets 1..1000) |
+| `kubeseal_ui_secret_listing_duration_seconds` | `result` (buckets 10ms to 30s) |
+| `kubeseal_ui_secret_listing_items` | `result` (buckets 1 to 1000) |
 
-The two listing instruments are the ones that explain a slow home page: `result` is `success`, or `degraded`
-when at least one Secret's drift could not be resolved and was reported as unknown, and `items` is the count
-the listing returned, because its cost is per Secret.
+The two listing instruments explain a slow home page. `result` is `success`, or `degraded` when at least one
+Secret's drift could not be resolved and was reported as unknown. `items` is the count the listing returned,
+because its cost is per Secret.
 
-Cardinality is bounded by construction: labels carry handler/method/code and bounded outcome values only.
-User identities, namespaces, and secret names are excluded from metrics — they belong in the security events
+Cardinality is bounded by construction: labels carry handler, method, code, and bounded outcome values only.
+User identities, namespaces, and secret names are excluded from metrics; they belong in the security events
 and logs. `handler` is the route pattern (`/secrets/{namespace}/{name}`), never the raw path.
 
 Enable scraping with the chart:
@@ -58,8 +58,9 @@ observability:
 ## Traces
 
 The API starts a server span per request (`SpanKindServer`) with the bounded `http.route` attribute and the
-response status; 5xx marks the span as error. An inbound `traceparent` is extracted, so upstream callers
-correlate into the service. Sampling is parent-based with a `TraceIDRatioBased` fallback.
+response status code. A 5xx response sets an `error` attribute on the span. An inbound `traceparent` is
+extracted, so upstream callers correlate into the service. Sampling is parent-based with a `TraceIDRatioBased`
+fallback.
 
 ```yaml
 observability:
@@ -69,11 +70,11 @@ observability:
 
 ## Logs
 
-Every `http_request` log line carries `method`, `path`, `route`, `status`, `duration_ms`, `request_id`, and —
-when a span is recording — `trace_id` and `span_id`, so every log line correlates to a trace and every metric
-back to a log line. Request bodies, response bodies, query strings, and headers are never logged; the
-redacting handler drops sensitive attribute keys at the source. Security events carry operation, actor,
-namespace, secret, mode, result, and request ID — never values.
+Every `http_request` log line carries `method`, `path`, `route`, `status`, `duration_ms`, `request_id`, and,
+when a span is recording, `trace_id` and `span_id`. Every log line correlates to a trace and every metric back
+to a log line. Request bodies, response bodies, query strings, and headers are never logged. The redacting
+handler blanks any attribute whose key matches a sensitive marker at the source. Security events carry
+operation, actor, namespace, secret, mode, result, and request ID, never values.
 
 Logs ship to the collector through the same OTLP endpoint. Point Loki's Promtail or the OTel logs pipeline at
 the collector Service.
@@ -82,7 +83,7 @@ the collector Service.
 
 | Env var (chart value) | Meaning | Default |
 |-----------------------|---------|---------|
-| `OTEL_EXPORTER_OTLP_ENDPOINT` (`observability.otlpEndpoint`) | OTLP gRPC host:port; the chart strips the scheme | disabled |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` (`observability.otlpEndpoint`) | OTLP gRPC host and port; the chart strips the scheme | disabled |
 | `OTEL_SERVICE_NAME` | resource `service.name` | the release's API name |
 | `OTEL_SERVICE_VERSION` | resource `service.version` | image tag or appVersion |
 | `OTEL_DEPLOYMENT_ENVIRONMENT` | classic `deployment.environment` | the release namespace |
@@ -101,22 +102,29 @@ networkPolicy:
   enabled: true
   egress:
     otlp:
-      - 10.43.0.20/32        # collector ClusterIP or LB
+      - 10.43.0.20/32        # collector ClusterIP or load balancer
 ```
 
-DNS egress to `networkPolicy.dnsNamespace` is always rendered; the Kubernetes API, OIDC, Git, and proposal-API
+DNS egress to `networkPolicy.dnsNamespace` is always rendered. The Kubernetes API, OIDC, Git, and proposal API
 destinations are operator-supplied.
 
 ## Frontend web vitals
 
-The SPA reports CLS, INP, FCP, LCP, and TTFB as JSON batches to `VITE_TELEMETRY_ENDPOINT` (POST, `keepalive`).
-The module is opt-in: unset (the default) keeps every call a no-op. Payloads carry the metric name, value,
-rating, navigation type, the bounded page path, and a timestamp; no identifiers.
+The SPA reports CLS, INP, FCP, LCP, and TTFB as JSON batches. The module is opt-in: unset (the default) keeps
+every call a no-op. Payloads carry the metric name, value, rating, navigation type, the page path, and a
+timestamp; no identifiers.
 
-```yaml
-# frontend build-time env
-VITE_TELEMETRY_ENDPOINT: /api/v1/telemetry/vitals
+`VITE_TELEMETRY_ENDPOINT` is a build-time variable, not a chart value. It must name a receiver that accepts
+this JSON batch over POST. The API does not serve a vitals route, and the frontend image currently declares no
+build argument for it, so enabling vitals means rebuilding the frontend image with the variable set for
+`vite build`.
+
+```bash
+# frontend build
+VITE_TELEMETRY_ENDPOINT=https://telemetry.example.com/vitals npm run build
 ```
+
+The batch is sent with `keepalive`, so it survives a page unload.
 
 ## Verify
 

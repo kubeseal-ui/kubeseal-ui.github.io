@@ -32,18 +32,19 @@ that hold.
 
 ## Required controls
 
-- Decrypt mode requires an explicit chart true/false choice; private-key RBAC renders only when enabled.
-- Every reveal and mutation checks capability and Git/live equality **before** key access, cryptography, or
+- Decrypt mode requires an explicit chart true or false choice; private-key RBAC renders only when enabled.
+- Every reveal and mutation checks capability and Git and live equality before key access, cryptography, or
   any side effect.
 - Per-key responses prevent unrelated plaintext from reaching the browser: reveal returns exactly one
   requested value, never the complete decrypted object.
-- Plaintext, private keys, tokens, cookies, ciphertext, and diff bodies are redacted at the source; request
-  bodies, response bodies, query strings, and headers are never logged.
+- Request bodies, response bodies, query strings, and headers are never logged. The redacting log handler
+  blanks any attribute whose key carries a sensitive marker, such as a token, cookie, ciphertext, or private
+  key.
 - Runtime is non-root, read-only root filesystem, drops capabilities, uses RuntimeDefault seccomp, and runs
   with a NetworkPolicy whose egress destinations are operator-supplied.
 - Git credentials are typed Secret references read from mounted files per call; tokens never appear in
   configuration, logs, or responses.
-- Direct push never force-pushes; conflicts return `409` immediately with no reset, rebase, or automatic retry.
+- Direct push never force-pushes; conflicts return 409 immediately with no reset, rebase, or automatic retry.
 - Proposal retries use idempotency reconciliation on the deterministic branch name.
 - Security events include workflow correlation (operation, actor, resource scope, result, request ID) without
   values.
@@ -54,25 +55,27 @@ that hold.
   (`Cache-Control: no-store`), and is cleared on patch, cancellation, timeout, logout, or navigation.
 - Unrequested values never enter the browser.
 - A patch never decrypts. The server seals only the values being added or replaced and carries every
-  untouched entry through byte-for-byte, so the private key is loaded by reveal alone.
+  untouched entry through byte for byte, so the private key is loaded by reveal alone.
 - Plaintext never appears in diffs, logs, errors, or security events.
 
 ## Canonical drift comparison
 
-Editing an existing secret requires the mapped Git file to equal the live resource. The comparison ignores
-`status`, `resourceVersion`, `uid`, `generation`, managed fields, timestamps, and other volatile metadata, plus
-serialization order and formatting. It compares the API identity, namespace, and name, the Secret type, stable
-template metadata, and `encryptedData` keys and ciphertext equality. A mismatch returns `409` with changed
-field categories and redacted details; ciphertext values are omitted.
+Editing an existing secret requires the mapped Git file to hold this Secret's document, and that document to
+equal the live resource. The comparison ignores `status`, `resourceVersion`, `uid`, `generation`, managed
+fields, timestamps, other volatile metadata, and serialization order and formatting. It compares the API
+identity, namespace and name, the Secret type, stable template metadata, and `encryptedData` keys and
+ciphertext equality. A mismatch returns `409 GIT_DRIFT`. The Secret's `git` status carries `drift_reason` and
+`drift_fields` naming the differing part; ciphertext values are omitted.
 
 ## Conditional controller-key access
 
-With `api.enableDecrypt=true`, the API gets a Role in the controller namespace allowing `get`/`list` on
+With `api.enableDecrypt=true`, the API gets a Role in the controller namespace allowing `get` and `list` on
 Secrets. Kubernetes RBAC cannot filter that by label, so the API can read every Secret in the controller
-namespace — an accepted, visible risk only in decrypt-enabled mode. Application label checks do not reduce the
-Kubernetes authorization grant. Without decrypt, no Secret permission is rendered at all.
+namespace. That is an accepted, visible risk, and it exists only in decrypt-enabled mode. Application label
+checks do not reduce the Kubernetes authorization grant. Without decrypt, no Secret permission is rendered at
+all.
 
-Kyverno or Gatekeeper can further restrict Secret reads to labeled Secrets only; the chart leaves this to the
+Kyverno or Gatekeeper can further restrict Secret reads to labeled Secrets only. The chart leaves this to the
 operator because it is cluster-specific.
 
 ## Disclosure

@@ -9,12 +9,13 @@ only, never values.
 
 ## Health semantics
 
-- `/healthz` — liveness: the process is up. Always unauthenticated.
-- `/readyz` — readiness: OIDC issuer + client id are configured. Until then, kubelet does not route traffic.
-- `/metrics` — Prometheus exposition on the main port; 503 when observability is not configured. See
+- `/healthz`: liveness. The process is up. Always unauthenticated.
+- `/readyz`: readiness. OIDC issuer, client id, and `SESSION_SIGNING_KEY` are configured, and, when a policy
+  document is mounted, its last load or reload succeeded. Until then, kubelet does not route traffic.
+- `/metrics`: Prometheus exposition on the main port; 503 when observability is not configured. See
   [observability.md](observability.md).
 
-Check ArgoCD and SealedSecret health as two independent checks, separate from API health: a verified commit or
+Check ArgoCD and SealedSecret health as two independent checks, separate from API health. A verified commit or
 merged proposal does not mean ArgoCD synchronized.
 
 ## Access failure
@@ -26,26 +27,27 @@ merged proposal does not mean ArgoCD synchronized.
    `gitops:propose` for proposal).
 5. Fix configuration in Git and wait for the change to take effect.
 
-## Git/live drift
+## Git and live drift
 
-Editing an existing secret requires exactly one mapped Git file whose canonical SealedSecret matches the live
-resource. Any state but `in-sync` is refused with the one code `409 GIT_DRIFT`, so what separates the causes is
-the `drift` value the Secret's status carries — and, when both sides exist, the `drift_reason` beside it:
+Editing an existing secret requires the mapped Git file to hold this Secret's document, and that document to
+match the live resource. Any state but `in-sync` is refused with the one code `409 GIT_DRIFT`, so what
+separates the causes is the `drift` value the Secret's status carries, and, when both sides exist, the
+`drift_reason` beside it:
 
-- `live_only` — no file at the derived path on the mapped branch. For a live Secret, this is the state the
-  sync endpoint exists to resolve; it creates the file on the branch head.
-- `git_only` — a mapped file with no live Secret at the route.
-- `diverged` — both exist and differ. `drift_reason` names which part, and `drift_fields` lists the paths:
-  - `identity`: the `namespace`/`name` inside the manifest does not match the route; fix the manifest. This
+- `live_only`: no file at the derived path on the mapped branch. For a live Secret, this is the state the sync
+  endpoint exists to resolve; it creates the file on the branch head.
+- `git_only`: a mapped file with no live Secret at the route.
+- `diverged`: both exist and differ. `drift_reason` names which part, and `drift_fields` lists the paths:
+  - `identity`: the `namespace` or `name` inside the manifest does not match the route; fix the manifest. This
     is the one divergence a sync cannot resolve, because the file at the path belongs to another Secret.
   - `keys` or `ciphertext`: the two copies hold different values.
   - `template` or `metadata`: a non-payload field differs, such as an annotation or the sealed template block.
-- `unknown` — the status could not be resolved at all.
+- `unknown`: the status could not be resolved at all.
 
 A read that never reached Git is not drift and is never reported as it:
 
-- `409 GIT_STATE_UNAVAILABLE` — the read failed; Git did not answer.
-- `409 BASE_COMMIT_CONFLICT` — the base commit named by the request is no longer the branch head.
+- `409 GIT_STATE_UNAVAILABLE`: the read failed; Git did not answer.
+- `409 BASE_COMMIT_CONFLICT`: the base commit named by the request is no longer the branch head.
 - The reference status also carries `git_moved_ahead`, which is true when the live manifest is the version the
   file held before its most recent change.
 
@@ -71,39 +73,41 @@ Two further causes have no code of their own:
 
 ## Patch failure
 
-Patching needs `secret:seal`, the public certificate, and a Git/live match; it never loads a private key, so
-`ENABLE_DECRYPT` and controller-key RBAC are not involved. Check `secret:seal` in the namespace — plus
-`access:manage` for a cluster-wide SealedSecret — then the mapped Git state. A `400 INVALID_MUTATION`
-naming `spec.data` or `spec.template.data` means the manifest must be recreated before it can be edited.
+Patching needs `secret:seal`, the public certificate, and a Git and live match. It never loads a private key,
+so `ENABLE_DECRYPT` and controller-key RBAC are not involved. Check `secret:seal` in the namespace, plus
+`access:manage` for a cluster-wide SealedSecret, then the mapped Git state. A `400 INVALID_MUTATION` means the
+document cannot be edited key by key: it carries a legacy `spec.data` blob or a `spec.template.data` block.
+Recreate the manifest through the create path before editing it.
 
 Reveal returns exactly one requested value, never the whole decrypted object. Every attempt emits a security
-event with operation, actor, scope, result, and request ID; a missing event means the request never reached the
-handler (check auth and CSRF middleware first).
+event with operation, actor, scope, result, and request ID. A missing event means the request never reached the
+handler; check auth and CSRF middleware first.
 
 ## Direct delivery failure
 
-1. Verify repository mapping and typed authentication Secret (`GITOPS_CREDENTIAL_REFS` shape, mounted token
-   file, non-empty).
+1. Verify repository mapping and the typed authentication Secret (`GITOPS_CREDENTIAL_REFS` shape, mounted
+   token file, non-empty).
 2. For HTTPS tokens, verify the configurable username and token-as-password convention.
-3. Check stale-base or non-fast-forward `409` — conflicts return immediately with no force, reset, rebase, or
-   automatic retry.
-4. Reconcile unknown outcomes by reading the remote branch.
-5. Verify ArgoCD separately after success.
+3. Check for a missing `Idempotency-Key` (`400 MISSING_IDEMPOTENCY_KEY`).
+4. Check the delivery conflict code. A stale base returns `409 GIT_CONFLICT`; a failed dry run returns
+   `409 BASE_COMMIT_CONFLICT`. Neither retries automatically, and no path force-pushes, resets, or rebases.
+5. Reconcile unknown outcomes by reading the remote branch.
+6. Verify ArgoCD separately after success.
 
 ## Proposal delivery failure
 
 1. Confirm namespace mode is `proposal` and the user has `gitops:propose`.
-2. Verify the generic branch push succeeded — the branch name is `kubeseal-ui/<namespace>-<name>`, derived
-   from the namespace and Secret, so a retry reconciles onto the same branch.
+2. Verify the generic branch push succeeded. The branch name is `kubeseal-ui/<namespace>-<name>`, derived from
+   the namespace and Secret, so a retry reconciles onto the same branch.
 3. Verify the configured proposal adapter and its credential:
    - `read github token` means the mounted token file is missing; `github token file is empty` means it is
      blank.
-   - A GitHub fine-grained PAT needs Pull requests read/write, Contents read, and Metadata read (the branch
-     push uses the mapping's `authRef` credential, so Contents write is not required).
+   - A GitHub fine-grained PAT needs Pull requests read/write, Contents read, and Metadata read. The branch
+     push uses the mapping's `authRef` credential, so Contents write is not required.
    - GitHub Enterprise Server needs the adapter `baseUrl` (`https://<host>/api/v3`); otherwise calls go to
      `api.github.com`.
    - The repository identifier must be exactly `owner/repo`; anything else fails before the host is called.
-4. If a branch exists without a proposal, retry with a fresh idempotency key; the deterministic branch name
+4. If a branch exists without a proposal, retry with a fresh idempotency key. The deterministic branch name
    reconciles onto the same branch instead of creating another one.
 
 ## NetworkPolicy blocks traffic
@@ -111,8 +115,8 @@ handler (check auth and CSRF middleware first).
 The chart refuses to guess egress destinations. `networkPolicy.enabled` requires
 `networkPolicy.egress.cidrs` or `networkPolicy.egress.namespaceSelectors` (Kubernetes API, OIDC issuer, Git
 remotes, proposal APIs). DNS egress to `networkPolicy.dnsNamespace` (default `kube-system`) is always rendered;
-removing it breaks every service lookup. An empty `api.ingress`/`ui.ingress` admits every pod, so narrow it for
-production.
+removing it breaks every service lookup. An empty `api.ingress` or `ui.ingress` admits every pod, so narrow it
+for production.
 
 ## Security incident involving API private-key access
 

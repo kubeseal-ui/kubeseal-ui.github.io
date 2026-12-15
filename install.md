@@ -7,7 +7,7 @@ description: "Install the chart: minimal install, decrypt mode, values that fail
 
 - Kubernetes 1.27+ (chart `kubeVersion: >=1.27.0-0`)
 - A Sealed Secrets controller (0.39+ recommended; kubeseal-ui reads its active key when decrypt is enabled)
-- An OIDC provider (Authentik, Keycloak, Okta, Auth0, Google, Azure — any OpenID Connect provider)
+- An OIDC provider (Authentik, Keycloak, Okta, Auth0, Google, Azure; any OpenID Connect provider)
 - A Git repository the API can push to (any remote supported by go-git)
 - cert-manager or another TLS source for the ingress (optional)
 
@@ -31,9 +31,9 @@ helm install kubeseal-ui . \
   --set api.enableDecrypt=false
 ```
 
-`/readyz` stays red until `SESSION_SIGNING_KEY` is present (a pod without it mounts no `/api/v1` routes), and
-OIDC needs a client secret. Neither belongs in values; pass both through `api.extraEnv`, referencing Secrets
-you create or seal:
+`/readyz` stays red until OIDC issuer, client id, and `SESSION_SIGNING_KEY` are present; a pod without the
+signing key mounts no `/api/v1` routes. OIDC also needs a client secret and redirect URL. None of these belong
+in values; pass them through `api.extraEnv`, referencing Secrets you create or seal:
 
 ```yaml
 api:
@@ -46,15 +46,36 @@ api:
         secretKeyRef: { name: kubeseal-ui-oidc, key: session-signing-key }
 ```
 
-The chart installs one API deployment (Go backend) and one UI deployment (nginx-served SPA) with a Service
-each. Both containers run non-root with read-only root filesystems, dropped capabilities, and RuntimeDefault
-seccomp. The UI image listens on port 80, which needs nodes that allow unprivileged low ports (k3s does);
-elsewhere rebuild the frontend listener above 1024 and set `ui.service.port` to match.
+The chart installs one API deployment (Go backend) and one UI deployment (nginx-served SPA), each with a
+Service. Both containers run non-root with read-only root filesystems, dropped capabilities, and
+RuntimeDefault seccomp. The UI image listens on port 80, which needs nodes that allow unprivileged low ports
+(k3s does). Elsewhere, rebuild the frontend listener above 1024 and set `ui.service.port` to match.
+
+## Authorization document
+
+Capabilities come from OIDC group names that match built-in roles unless you mount a policy document. The
+chart mounts an existing ConfigMap; it does not render one:
+
+```yaml
+api:
+  policy:
+    existingConfigMap: kubeseal-ui-policy
+    mountPath: /etc/kubeseal-ui
+    fileName: acl.yaml
+```
+
+The document must carry `version: 1` and an `authz` section, and the ConfigMap must hold it under a key
+matching `fileName`. Its `git` section is accepted and ignored;
+namespace mappings still come from `api.gitops.namespaces`. Mounting a document is a cutover, not an
+addition: while one is loaded, an OIDC group named after a built-in role grants nothing unless a rule names
+it. The API refuses to boot on a document it cannot parse, re-reads it on `SIGHUP`, and keeps the last valid
+generation if a later reload fails (which then fails `/readyz`). The format is in
+[capabilities.md](capabilities.md) and [capability-matrix.md](capability-matrix.md).
 
 ## Decrypt mode
 
-`api.enableDecrypt` must be an explicit choice — reveal requires it, and the conditional
-controller-key RBAC renders only when it is true. Creating and editing SealedSecrets work without it.
+`api.enableDecrypt` must be an explicit choice. Reveal requires it, and the conditional controller-key RBAC
+renders only when it is true. Creating and editing SealedSecrets work without it.
 
 ```bash
 --set api.enableDecrypt=true \
@@ -63,8 +84,8 @@ controller-key RBAC renders only when it is true. Creating and editing SealedSec
 
 With decrypt enabled, the API gets a Role in the controller namespace allowing `get`/`list` on Secrets, which
 is what reveal and patch need to read the controller's active key. Kubernetes RBAC cannot filter that by
-label, so the API can read every Secret in the controller namespace — an accepted, visible risk only in
-decrypt-enabled mode. Without decrypt, no Secret permission is rendered at all.
+label, so the API can read every Secret in the controller namespace. That is an accepted, visible risk, and
+it exists only in decrypt-enabled mode. Without decrypt, no Secret permission is rendered at all.
 
 ## Values that fail the render
 
@@ -81,12 +102,17 @@ The chart refuses to render a configuration it cannot serve:
   `api.gitops.proposalAdapters`
 - a `direct` namespace that declares `proposalAdapter`
 - a proposal adapter with an unknown `type`, a missing `tokenFile`, or a duplicate `name`
+- proposal adapters with no `proposalCredentialSecretName` or `credentialSecretName` to mount from
+- two token files whose directories would be mounted from different Secrets
 - `networkPolicy.enabled` with no `networkPolicy.egress` destination
+
+The API also refuses to boot on a mapping that is missing a required field, or whose `pathTemplate` lacks
+`{namespace}` or `{name}`.
 
 ## Image pinning
 
-`api.image.tag` and `ui.image.tag` are empty by default, which resolves to `Chart.appVersion` — a `-dev`
-marker with no published image. Pin real tags or digests for every environment:
+`api.image.tag` and `ui.image.tag` are empty by default, which resolves to `Chart.appVersion`. That value,
+`0.1.0`, is a development marker with no published image. Pin real tags or digests for every environment:
 
 ```yaml
 api:

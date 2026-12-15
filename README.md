@@ -40,7 +40,7 @@ content
 The sidebar order follows `nav.yml`; pages without a nav entry land under
 "Reference".
 
-Colour and geometry belong in `site.css`, as tokens — a rule that hard-codes a hex
+Colour and geometry belong in `site.css`, as tokens. A rule that hard-codes a hex
 value is a second copy of the palette that no longer tracks the app. The theme
 control offers light, dark, and system, and stores that *preference* under
 `kubeseal-ui-theme`; `data-theme` on the root element is always the *resolved*
