@@ -31,9 +31,10 @@ api:
     OIDC_USERNAME_CLAIM: preferred_username      # display username
 ```
 
-OIDC issuer, client id, and the session signing key gate readiness. `/readyz` reports not ready until all
-three are set, so kubelet does not route traffic to a pod that mounts no `/api/v1` routes. A failed policy
-document reload also fails readiness; see [capabilities.md](capabilities.md).
+OIDC issuer, client id, client secret, redirect URL, and the session signing key gate readiness. `/readyz`
+reports not ready until all of them are set, so kubelet does not route traffic to a pod that mounts no
+`/api/v1` routes. A failed policy document reload also fails readiness; see
+[capabilities.md](capabilities.md).
 
 ## Session and CSRF
 

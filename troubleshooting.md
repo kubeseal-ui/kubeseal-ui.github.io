@@ -22,10 +22,10 @@ The API and the identity provider disagree about the session. Check, in order:
 
 ## Ready but no API routes
 
-`/readyz` checks the OIDC issuer, client id, and `SESSION_SIGNING_KEY`. The `/api/v1` tree needs two more
-values: `OIDC_CLIENT_SECRET` and `OIDC_REDIRECT_URL`. When either is missing, the API logs `OIDC configuration
-incomplete` and mounts no `/api/v1` routes, while `/readyz` can still answer 200 if the three readiness values
-are set. Check the startup log and the deployment's `api.extraEnv`.
+`/readyz` checks the OIDC issuer, client id, client secret, redirect URL, and `SESSION_SIGNING_KEY`. If the
+API mounts no `/api/v1` routes, check the startup log for `OIDC configuration incomplete` and confirm all
+five values are set. In older builds readiness checked only three of them, so `/readyz` could answer 200
+while every API call returned 404; the current build refuses readiness in that state.
 
 ## Namespace or action missing
 

@@ -35,9 +35,9 @@ helm install kubeseal-ui . \
   --set api.enableDecrypt=false
 ```
 
-`/readyz` stays red until OIDC issuer, client id, and `SESSION_SIGNING_KEY` are present; a pod without the
-signing key mounts no `/api/v1` routes. OIDC also needs a client secret and redirect URL. None of these belong
-in values; pass them through `api.extraEnv`, referencing Secrets you create or seal:
+`/readyz` stays red until the OIDC issuer, client id, client secret, redirect URL, and `SESSION_SIGNING_KEY`
+are present; a pod missing any of them mounts no `/api/v1` routes. None of these belong in values; pass them
+through `api.extraEnv`, referencing Secrets you create or seal:
 
 ```yaml
 api:

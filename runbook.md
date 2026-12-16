@@ -10,8 +10,9 @@ only, never values.
 ## Health semantics
 
 - `/healthz`: liveness. The process is up. Always unauthenticated.
-- `/readyz`: readiness. OIDC issuer, client id, and `SESSION_SIGNING_KEY` are configured, and, when a policy
-  document is mounted, its last load or reload succeeded. Until then, kubelet does not route traffic.
+- `/readyz`: readiness. OIDC issuer, client id, client secret, redirect URL, and `SESSION_SIGNING_KEY` are
+  configured, and, when a policy document is mounted, its last load or reload succeeded. Until then, kubelet
+  does not route traffic.
 - `/metrics`: Prometheus exposition on the main port; 503 when observability is not configured. See
   [observability.md](observability.md).
 
